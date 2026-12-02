@@ -1,0 +1,161 @@
+classDiagram
+    direction LR
+
+    class Guest {
+        <<record>>
+        +UUID id
+        +String name
+        +String email
+        +String phone
+        +register(name, email) Guest$
+        +register(name, email, phone) Guest$
+    }
+
+    class Room {
+        <<record>>
+        +UUID id
+        +String number
+        +RoomType type
+        +boolean active
+        +isActive() boolean
+        +displayName() String
+    }
+
+    class DateRange {
+        <<record>>
+        +LocalDate checkIn
+        +LocalDate checkOut
+        +isValidRange(checkIn, checkOut) boolean$
+        +isValid() boolean
+        +overlaps(other) boolean
+        +nights() long
+    }
+
+    class ReservationId {
+        <<record>>
+        +String value
+        +generate() ReservationId$
+        +tryParse(raw) Optional~ReservationId~$
+    }
+
+    class Reservation {
+        +ReservationId id
+        +Guest guest
+        +Room room
+        +DateRange stay
+        +ReservationStatus status
+        +Instant createdAt
+        +Instant cancelledAt
+        +newConfirmed(guest, room, stay, createdAt) Reservation$
+        +reconstitute(...) Reservation$
+        +cancel(cancelledAt) Reservation
+        +isBlocking() boolean
+    }
+
+    class ReservationStatus {
+        <<enumeration>>
+        CONFIRMED
+        CANCELLED
+        +isBlocking() boolean
+    }
+
+    class RoomType {
+        <<enumeration>>
+        STANDARD
+        DELUXE
+    }
+
+    class BookingService {
+        -ReservationRepository reservationRepository
+        -RoomRepository roomRepository
+        -NotificationSender notificationSender
+        -Clock clock
+        +listRooms() List~Room~
+        +findFreeRooms(stay) AvailabilityResult
+        +reserve(guest, roomId, stay) BookingResult
+        +cancel(reservationId) CancellationResult
+        +findReservation(reservationId) Optional~Reservation~
+    }
+
+    class ReservationRepository {
+        <<interface>>
+        +createReservationIfAvailable(guest, roomId, stay, createdAt) BookingResult
+        +findById(reservationId) Optional~Reservation~
+        +cancel(reservationId, cancelledAt) CancellationResult
+    }
+
+    class RoomRepository {
+        <<interface>>
+        +findAll() List~Room~
+        +findActiveRooms() List~Room~
+        +findById(roomId) Optional~Room~
+        +findAvailableRooms(stay) List~Room~
+    }
+
+    class NotificationSender {
+        <<interface>>
+        +sendBookingConfirmation(reservation) void
+    }
+
+    class SqliteReservationRepository {
+        +createReservationIfAvailable(...) BookingResult
+        +findById(id) Optional~Reservation~
+        +cancel(id, cancelledAt) CancellationResult
+    }
+
+    class SqliteRoomRepository {
+        +findAll() List~Room~
+        +findAvailableRooms(stay) List~Room~
+    }
+
+    class LocalNotificationSender
+
+    class BookingResult {
+        <<record>>
+        +Reservation reservation
+        +reservationId() ReservationId
+    }
+
+    class AvailabilityResult {
+        <<record>>
+        +DateRange stay
+        +List~Room~ rooms
+        +hasRooms() boolean
+    }
+
+    class CancellationResult {
+        <<sealed interface>>
+        +reservationId() ReservationId
+    }
+
+    class Cancelled {
+        <<record>>
+        +ReservationId reservationId
+        +Instant cancelledAt
+    }
+
+    class AlreadyCancelled {
+        <<record>>
+        +ReservationId reservationId
+    }
+
+    BookingService --> ReservationRepository
+    BookingService --> RoomRepository
+    BookingService --> NotificationSender
+    BookingService ..> BookingResult
+    BookingService ..> AvailabilityResult
+    BookingService ..> CancellationResult
+
+    ReservationRepository <|.. SqliteReservationRepository
+    RoomRepository <|.. SqliteRoomRepository
+    NotificationSender <|.. LocalNotificationSender
+
+    Reservation --> Guest
+    Reservation --> Room
+    Reservation --> DateRange
+    Reservation --> ReservationStatus
+    Reservation --> ReservationId
+    Room --> RoomType
+
+    CancellationResult <|.. Cancelled
+    CancellationResult <|.. AlreadyCancelled

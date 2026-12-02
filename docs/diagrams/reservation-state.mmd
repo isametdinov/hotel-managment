@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> CONFIRMED : booking committed inside BEGIN IMMEDIATE
+
+    CONFIRMED --> CANCELLED : cancel(cancelledAt) records the instant
+    CANCELLED --> CANCELLED : repeated cancel returns AlreadyCancelled, nothing changes
+
+    CANCELLED --> [*] : row retained for history
+
+    note right of CONFIRMED
+        Blocks room availability.
+        Overlap with another CONFIRMED
+        row is rejected by transaction
+        and by SQLite trigger.
+    end note
+
+    note right of CANCELLED
+        Never deleted.
+        Does not block availability.
+        cancelled_at is required.
+    end note

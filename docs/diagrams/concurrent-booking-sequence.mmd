@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    participant A as Reception A (thread 1)
+    participant B as Reception B (thread 2)
+    participant RepoA as SqliteReservationRepository
+    participant RepoB as SqliteReservationRepository
+    participant Db as SQLite file (WAL)
+
+    par both requests arrive together
+        RepoA->>Db: BEGIN IMMEDIATE
+        Db-->>RepoA: writer lock granted
+    and
+        RepoB->>Db: BEGIN IMMEDIATE
+        Note over RepoB,Db: waits up to busy_timeout (5 s)
+    end
+
+    RepoA->>Db: SELECT confirmed overlapping reservation for R7
+    Db-->>RepoA: none
+    RepoA->>Db: INSERT confirmed reservation (12-14 Nov)
+    RepoA->>Db: COMMIT
+    Db-->>RepoB: writer lock granted
+
+    RepoB->>Db: SELECT confirmed overlapping reservation for R7
+    Db-->>RepoB: thread 1's committed row
+    RepoB->>Db: ROLLBACK
+    RepoB-->>B: RoomUnavailableException
+
+    Note over Db: invariant holds: no pair of overlapping<br/>CONFIRMED rows for the same room

@@ -1,0 +1,150 @@
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+}
+
+.app-root {
+    -fx-background-color: #f4f6fa;
+}
+
+.sidebar {
+    -fx-background-color: #14213d;
+    -fx-padding: 24 16 20 16;
+    -fx-pref-width: 232;
+    -fx-min-width: 232;
+}
+
+.brand {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.brand-subtitle {
+    -fx-text-fill: #8fa3c8;
+    -fx-font-size: 11px;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-text-fill: #c9d6ec;
+    -fx-alignment: center-left;
+    -fx-padding: 10 14 10 14;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: #1f2f52;
+}
+
+.nav-button:selected {
+    -fx-background-color: #fca311;
+    -fx-text-fill: #14213d;
+    -fx-font-weight: bold;
+}
+
+.content {
+    -fx-padding: 26 30 22 30;
+    -fx-spacing: 16;
+}
+
+.page-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #14213d;
+}
+
+.page-subtitle {
+    -fx-text-fill: #5b6b86;
+}
+
+.card {
+    -fx-background-color: #ffffff;
+    -fx-padding: 18;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-color: #e1e7f0;
+}
+
+.card-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #14213d;
+}
+
+.primary-button {
+    -fx-background-color: #14213d;
+    -fx-text-fill: #ffffff;
+    -fx-background-radius: 8;
+    -fx-padding: 9 18 9 18;
+    -fx-cursor: hand;
+}
+
+.primary-button:hover {
+    -fx-background-color: #24365c;
+}
+
+.outline-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #14213d;
+    -fx-border-color: #b9c6db;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 9 18 9 18;
+    -fx-cursor: hand;
+}
+
+.outline-button:hover {
+    -fx-border-color: #14213d;
+}
+
+.danger-button {
+    -fx-background-color: #d64545;
+    -fx-text-fill: #ffffff;
+    -fx-background-radius: 8;
+    -fx-padding: 9 18 9 18;
+    -fx-cursor: hand;
+}
+
+.danger-button:hover {
+    -fx-background-color: #b73737;
+}
+
+.field-label {
+    -fx-text-fill: #55637a;
+    -fx-font-size: 11px;
+}
+
+.field-error {
+    -fx-text-fill: #c0392b;
+    -fx-font-size: 11px;
+}
+
+.info-label {
+    -fx-text-fill: #2d7a5f;
+}
+
+.result-card {
+    -fx-background-color: #eaf6ef;
+    -fx-padding: 16;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-color: #bfe0cc;
+}
+
+.reservation-id {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 16px;
+    -fx-text-fill: #14213d;
+}
+
+.status-bar {
+    -fx-background-color: #e8eef8;
+    -fx-padding: 8 18 8 18;
+}
+
+.status-database {
+    -fx-text-fill: #5b6b86;
+    -fx-font-size: 11px;
+}

@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    actor Staff
+    participant View as ReservationDetailsView
+    participant Controller as ReservationDetailsController
+    participant Service as BookingService
+    participant Repository as SqliteReservationRepository
+    participant Db as SQLite
+
+    Staff->>View: paste reservation ID, Find
+    View->>Controller: find()
+    Controller->>Service: findReservation(id)
+    Service->>Repository: findById(ReservationId)
+    Repository->>Db: SELECT reservation joined with guest and room
+    Db-->>Repository: row
+    Repository-->>Service: Reservation
+    Service-->>Controller: Optional.of(reservation)
+    Controller->>View: showReservation(reservation)
+    View-->>Staff: details, status CONFIRMED, cancel enabled
+
+    Staff->>View: Cancel reservation
+    View->>Controller: confirmation dialog
+    Staff->>Controller: OK
+
+    Controller->>Service: cancel(id)
+    Service->>Repository: cancel(ReservationId, now)
+    Repository->>Db: BEGIN IMMEDIATE
+    Repository->>Db: SELECT current status
+    Db-->>Repository: CONFIRMED
+    Repository->>Db: UPDATE status = CANCELLED, cancelled_at = now
+    Repository->>Db: COMMIT
+    Repository-->>Service: CancellationResult.Cancelled
+    Service-->>Controller: Cancelled
+    Controller->>View: showCancellation + reload
+    View-->>Staff: status CANCELLED, record kept, dates bookable again

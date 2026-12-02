@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor Staff
+    participant View as NewReservationView
+    participant Controller as NewReservationController
+    participant Service as BookingService
+    participant Repository as SqliteReservationRepository
+    participant Db as SQLite
+    participant Notify as LocalNotificationSender
+
+    Staff->>View: guest, room, check-in, check-out
+    Staff->>View: Confirm booking
+    View->>Controller: submit()
+    Controller->>Controller: ReservationInputValidator.validate(input)
+    Note right of Controller: invalid input stops here,<br/>errors shown next to the fields
+    Controller->>Service: reserve(guest, roomId, stay)
+    Service->>Service: validate not-null input, read clock
+    Service->>Repository: createReservationIfAvailable(guest, roomId, stay, createdAt)
+    Repository->>Db: BEGIN IMMEDIATE
+    Repository->>Db: SELECT room FOR the id
+    Db-->>Repository: active room row
+    Repository->>Db: SELECT confirmed overlapping reservation
+    Db-->>Repository: no row
+    Repository->>Db: INSERT OR UPDATE guest
+    Repository->>Db: INSERT confirmed reservation
+    Repository->>Db: COMMIT
+    Db-->>Repository: committed
+    Repository-->>Service: BookingResult(reservation)
+    Service->>Notify: sendBookingConfirmation(reservation)
+    Service-->>Controller: BookingResult
+    Controller->>View: showResult(reservation)
+    View-->>Staff: reservation ID, guest, room, stay, CONFIRMED
