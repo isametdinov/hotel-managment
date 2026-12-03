@@ -8,6 +8,7 @@ import com.example.hotelbooking.domain.model.Reservation;
 import com.example.hotelbooking.domain.model.ReservationId;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,6 +24,9 @@ public interface ReservationRepository {
     BookingResult createReservationIfAvailable(Guest guest, UUID roomId, DateRange stay, Instant createdAt);
 
     Optional<Reservation> findById(ReservationId reservationId);
+
+    /** Every reservation, newest first. Used by the administrator console only. */
+    List<Reservation> findAll();
 
     CancellationResult cancel(ReservationId reservationId, Instant cancelledAt);
 }

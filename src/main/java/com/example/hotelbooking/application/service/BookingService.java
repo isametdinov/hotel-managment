@@ -60,6 +60,11 @@ public final class BookingService {
         return roomRepository.findAll();
     }
 
+    /** Every reservation in the hotel, newest first. Reserved for the administrator console. */
+    public List<Reservation> listAllReservations() {
+        return reservationRepository.findAll();
+    }
+
     /**
      * Registers a new room in service. The number is trimmed and stored upper case so
      * that "r7" and "R7" are the same room.
@@ -80,7 +85,8 @@ public final class BookingService {
         Objects.requireNonNull(roomId, "roomId must not be null");
         Objects.requireNonNull(type, "type must not be null");
         Room room = loadRoom(roomId);
-        return roomRepository.update(new Room(room.id(), room.number(), type, room.isActive()));
+        return roomRepository.update(new Room(room.id(), room.number(), type, room.isActive(),
+            room.floor(), room.capacity(), room.nightlyRateCents()));
     }
 
     /**
@@ -91,7 +97,8 @@ public final class BookingService {
         Objects.requireNonNull(roomId, "roomId must not be null");
         Room room = loadRoom(roomId);
         Room updated = roomRepository.update(
-                new Room(room.id(), room.number(), room.type(), active));
+            new Room(room.id(), room.number(), room.type(), active,
+                room.floor(), room.capacity(), room.nightlyRateCents()));
         LOG.info("Room {} is now {}.", updated.number(), active ? "active" : "inactive");
         return updated;
     }

@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -75,9 +74,7 @@ public final class MigrationRunner {
         execute(connection, "BEGIN IMMEDIATE");
         boolean committed = false;
         try {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.execute();
-            }
+            executeScript(connection, sql);
             // user_version is an integer literal from our own migration list, not user input.
             execute(connection, "PRAGMA user_version = " + migration.version());
             execute(connection, "COMMIT");
@@ -116,6 +113,62 @@ public final class MigrationRunner {
                 LOG.debug("SQLite journal mode is {}.", resultSet.getString(1));
             }
         }
+    }
+
+    private static void executeScript(Connection connection, String sql) throws SQLException {
+        StringBuilder current = new StringBuilder();
+        StringBuilder word = new StringBuilder();
+        boolean singleQuoted = false;
+        boolean doubleQuoted = false;
+        boolean trigger = false;
+        int triggerDepth = 0;
+
+        try (Statement statement = connection.createStatement()) {
+            for (int index = 0; index < sql.length(); index++) {
+                char character = sql.charAt(index);
+                if (!doubleQuoted && character == '\'') {
+                    singleQuoted = !singleQuoted;
+                } else if (!singleQuoted && character == '"') {
+                    doubleQuoted = !doubleQuoted;
+                }
+
+                if (!singleQuoted && !doubleQuoted && Character.isLetter(character)) {
+                    word.append(Character.toUpperCase(character));
+                } else if (!singleQuoted && !doubleQuoted && word.length() > 0) {
+                    String token = word.toString();
+                    String prefix = current.toString().stripLeading().toUpperCase();
+                    // A trigger body can contain semicolons; only its outer END completes the statement.
+                    if (prefix.startsWith("CREATE TRIGGER")) {
+                        trigger = true;
+                        if ("BEGIN".equals(token)) {
+                            triggerDepth++;
+                        } else if ("END".equals(token) && triggerDepth > 0) {
+                            triggerDepth--;
+                        }
+                    }
+                    word.setLength(0);
+                }
+
+                if (character == ';' && !singleQuoted && !doubleQuoted
+                        && (!trigger || triggerDepth == 0)) {
+                    executeStatement(statement, current);
+                    trigger = false;
+                    triggerDepth = 0;
+                    word.setLength(0);
+                } else {
+                    current.append(character);
+                }
+            }
+            executeStatement(statement, current);
+        }
+    }
+
+    private static void executeStatement(Statement statement, StringBuilder sql) throws SQLException {
+        String statementText = sql.toString().trim();
+        if (!statementText.isEmpty()) {
+            statement.execute(statementText);
+        }
+        sql.setLength(0);
     }
 
     private static int readUserVersion(Connection connection) throws SQLException {

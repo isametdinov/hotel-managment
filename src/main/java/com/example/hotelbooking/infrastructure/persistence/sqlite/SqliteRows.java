@@ -28,8 +28,11 @@ final class SqliteRows {
         return new Room(
                 UUID.fromString(resultSet.getString("id")),
                 resultSet.getString("number"),
-                RoomType.fromStorage(resultSet.getString("type")),
-                resultSet.getInt("is_active") == 1);
+                RoomType.fromStorage(resultSet.getString("category")),
+                resultSet.getInt("is_active") == 1,
+                resultSet.getInt("floor"),
+                resultSet.getInt("capacity"),
+                resultSet.getLong("nightly_rate_cents"));
     }
 
     static Reservation mapReservation(ResultSet resultSet) throws SQLException {
@@ -42,8 +45,11 @@ final class SqliteRows {
         Room room = new Room(
                 UUID.fromString(resultSet.getString("room_id")),
                 resultSet.getString("room_number"),
-                RoomType.fromStorage(resultSet.getString("room_type")),
-                resultSet.getInt("room_active") == 1);
+                RoomType.fromStorage(resultSet.getString("room_category")),
+                resultSet.getInt("room_active") == 1,
+                resultSet.getInt("room_floor"),
+                resultSet.getInt("room_capacity"),
+                resultSet.getLong("room_nightly_rate_cents"));
 
         DateRange stay = new DateRange(
                 LocalDate.parse(resultSet.getString("check_in")),
@@ -60,6 +66,9 @@ final class SqliteRows {
                 stay,
                 status,
                 createdAt,
-                cancelledAtValue == null ? null : Instant.parse(cancelledAtValue));
+                cancelledAtValue == null ? null : Instant.parse(cancelledAtValue),
+                resultSet.getString("user_id") == null
+                        ? null : UUID.fromString(resultSet.getString("user_id")),
+                resultSet.getLong("total_price_cents"));
     }
 }

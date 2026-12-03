@@ -9,8 +9,9 @@ import java.util.UUID;
  * Ordered list of schema steps for the hotel database.
  * <p>
  * Version 1 creates the tables, later versions add indexes, the overlap guard
- * triggers and the development room seed. Room identifiers are stable so the seed
- * can be inserted only when absent.
+ * triggers, the development room seed and the guest accounts. Version 10 adds the
+ * administrator console accounts and the manually uploaded room photos. Room
+ * identifiers are stable so the seed can be inserted only when absent.
  */
 public final class SqliteSchema {
 
@@ -31,7 +32,13 @@ public final class SqliteSchema {
                 new Migration(5, "guest index", "V5__index_reservations_guest.sql"),
                 new Migration(6, "overlap guard on insert", "V6__trigger_prevent_overlap_insert.sql"),
                 new Migration(7, "overlap guard on update", "V7__trigger_prevent_overlap_update.sql"),
-                new Migration(8, "seed rooms R7 and R8", "V8__seed_rooms.sql"));
+                new Migration(8, "seed rooms R7 and R8", "V8__seed_rooms.sql"),
+                new Migration(9, "LaQue accounts, profiles and room inventory",
+                    "V9__laque_accounts_and_inventory.sql"),
+                new Migration(10, "administrator console and room photos",
+                    "V10__admin_console_and_room_photos.sql"),
+                new Migration(11, "one photograph per room class",
+                    "V11__room_class_photos.sql"));
     }
 
     /**

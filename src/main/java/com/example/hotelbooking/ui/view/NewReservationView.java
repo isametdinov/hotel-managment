@@ -6,11 +6,14 @@ import com.example.hotelbooking.ui.validation.ValidationIssue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,6 +39,8 @@ public final class NewReservationView extends VBox {
     private final Label roomError = new Label();
 
     private final Button confirmButton = new Button("Confirm booking");
+    private final Button copyIdButton = new Button("Copy ID");
+    private final CheckBox saveDetails = new CheckBox("Save name and phone to my profile");
     private final Label message = new Label();
 
     private final VBox resultCard = new VBox(4);
@@ -100,6 +105,13 @@ public final class NewReservationView extends VBox {
 
         VBox formCard = new VBox(14, form, confirmButton);
         formCard.getStyleClass().add("card");
+        saveDetails.getStyleClass().add("remember-checkbox");
+        saveDetails.setVisible(false);
+        saveDetails.setManaged(false);
+        copyIdButton.getStyleClass().add("outline-button");
+        copyIdButton.setOnAction(event -> copyReservationId());
+        resultCard.getChildren().add(copyIdButton);
+        formCard.getChildren().add(1, saveDetails);
 
         getChildren().addAll(title, subtitle, formCard, message, resultCard);
     }
@@ -154,6 +166,23 @@ public final class NewReservationView extends VBox {
 
     public String guestPhone() {
         return guestPhoneField.getText();
+    }
+
+    public void prefillGuestDetails(String name, String email, String phone) {
+        guestNameField.setText(name == null ? "" : name);
+        guestEmailField.setText(email == null ? "" : email);
+        guestPhoneField.setText(phone == null ? "" : phone);
+        saveDetails.setSelected(false);
+    }
+
+    public void setSaveDetailsAvailable(boolean available) {
+        saveDetails.setSelected(false);
+        saveDetails.setVisible(available);
+        saveDetails.setManaged(available);
+    }
+
+    public boolean shouldSaveDetails() {
+        return saveDetails.isSelected();
     }
 
     public LocalDate checkIn() {
@@ -223,7 +252,9 @@ public final class NewReservationView extends VBox {
         reservationSummaryValue.setText(reservation.guest().name()
                 + " \u00b7 " + reservation.room().displayName()
                 + " \u00b7 " + reservation.stay()
-                + " \u00b7 " + reservation.status().label());
+                + " \u00b7 " + reservation.status().label()
+                + " \u00b7 $" + String.format(java.util.Locale.ROOT, "%.2f",
+                reservation.totalPriceCents() / 100.0));
         resultCard.setManaged(true);
         resultCard.setVisible(true);
     }
@@ -237,5 +268,12 @@ public final class NewReservationView extends VBox {
 
     public Button confirmButton() {
         return confirmButton;
+    }
+
+    private void copyReservationId() {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(reservationIdValue.getText());
+        Clipboard.getSystemClipboard().setContent(content);
+        showMessage("Reservation ID copied", false);
     }
 }

@@ -71,11 +71,28 @@ class SqliteRepositoryIntegrationTest {
     void schemaIsCreatedAndSeedRoomsAreAvailable() {
         List<Room> rooms = roomRepository.findAll();
 
-        assertEquals(2, rooms.size());
-        assertEquals(List.of("R7", "R8"), rooms.stream().map(Room::number).toList());
-        assertEquals(RoomType.STANDARD, rooms.get(0).type());
-        assertEquals(RoomType.DELUXE, rooms.get(1).type());
+        assertEquals(36, rooms.size());
+        assertEquals("101", rooms.get(0).number());
+        assertEquals("312", rooms.get(35).number());
+        assertEquals(RoomType.SINGLE, rooms.get(0).type());
+        assertEquals(RoomType.LUXURY, rooms.get(1).type());
         assertTrue(rooms.stream().allMatch(Room::isActive));
+
+        try (var connection = connectionFactory.open();
+             var statement = connection.createStatement();
+             var result = statement.executeQuery(
+                     "SELECT category, COUNT(*) AS room_count FROM rooms GROUP BY category")) {
+            var counts = new java.util.HashMap<String, Integer>();
+            while (result.next()) {
+                counts.put(result.getString("category"), result.getInt("room_count"));
+            }
+            assertEquals(7, counts.get("PRESIDENT_LUX"));
+            assertEquals(10, counts.get("LUXURY"));
+            assertEquals(9, counts.get("SINGLE"));
+            assertEquals(10, counts.get("DUO"));
+        } catch (java.sql.SQLException failure) {
+            throw new AssertionError("Could not inspect seeded LaQue rooms.", failure);
+        }
     }
 
     @Test
@@ -83,8 +100,50 @@ class SqliteRepositoryIntegrationTest {
         MigrationRunner runner = new MigrationRunner(connectionFactory);
 
         assertEquals(0, runner.migrate(), "a second run must apply nothing");
-        assertEquals(8, runner.currentVersion());
+        assertEquals(11, runner.currentVersion());
     }
+
+        @Test
+        void v9PreservesExistingReservationIdsAndKeepsHistoricalBookingsUnowned() {
+        SqliteConnectionFactory oldFactory = new SqliteConnectionFactory(
+            tempDirectory.resolve("hotel-v8.db"), 5_000);
+        new MigrationRunner(oldFactory, SqliteSchema.migrations().subList(0, 8)).migrate();
+        Guest guest = Guest.register("Maya Karimova", "maya@example.com");
+        String oldReservationId = ReservationId.generate().value();
+        try (Connection connection = oldFactory.open()) {
+            try (PreparedStatement insertGuest = connection.prepareStatement(
+                "INSERT INTO guests (id, name, email, phone, created_at) VALUES (?, ?, ?, NULL, ?)")) {
+            insertGuest.setString(1, guest.id().toString());
+            insertGuest.setString(2, guest.name());
+            insertGuest.setString(3, guest.email());
+            insertGuest.setString(4, CREATED.toString());
+            insertGuest.executeUpdate();
+            }
+            try (PreparedStatement insertReservation = connection.prepareStatement(
+                "INSERT INTO reservations (id, guest_id, room_id, check_in, check_out, status,"
+                    + " created_at, cancelled_at) VALUES (?, ?, ?, ?, ?, 'CONFIRMED', ?, NULL)")) {
+            insertReservation.setString(1, oldReservationId);
+            insertReservation.setString(2, guest.id().toString());
+            insertReservation.setString(3, SqliteSchema.STANDARD_ROOM_ID.toString());
+            insertReservation.setString(4, NOV_12.toString());
+            insertReservation.setString(5, NOV_14.toString());
+            insertReservation.setString(6, CREATED.toString());
+            insertReservation.executeUpdate();
+            }
+        } catch (SQLException failure) {
+            throw new AssertionError("Could not prepare the legacy V8 reservation.", failure);
+        }
+
+        new MigrationRunner(oldFactory).migrate();
+        Reservation afterUpgrade = new SqliteReservationRepository(oldFactory)
+            .findById(new ReservationId(oldReservationId)).orElseThrow();
+
+        assertEquals(oldReservationId, afterUpgrade.id().value());
+        assertEquals(ReservationStatus.CONFIRMED, afterUpgrade.status());
+        assertEquals(null, afterUpgrade.userId());
+        assertEquals("101", afterUpgrade.room().number());
+        assertEquals(29_000, afterUpgrade.totalPriceCents());
+        }
 
     @Test
     void reopeningTheDatabasePreservesReservations() {
@@ -126,11 +185,15 @@ class SqliteRepositoryIntegrationTest {
     @Test
     void availabilitySearchIgnoresCancelledReservations() {
         BookingResult booking = bookStandardRoom();
-        assertEquals(List.of("R8"), availableRooms(NOV_12, NOV_14), "R7 must be blocked by the booking");
+        List<String> beforeCancellation = availableRooms(NOV_12, NOV_14);
+        assertEquals(35, beforeCancellation.size());
+        assertFalse(beforeCancellation.contains("101"), "the booked room must be blocked");
 
         reservationRepository.cancel(booking.reservationId(), CANCELLED);
 
-        assertEquals(List.of("R7", "R8"), availableRooms(NOV_12, NOV_14));
+        List<String> afterCancellation = availableRooms(NOV_12, NOV_14);
+        assertEquals(36, afterCancellation.size());
+        assertTrue(afterCancellation.contains("101"));
     }
 
     @Test
@@ -262,7 +325,9 @@ class SqliteRepositoryIntegrationTest {
         executeRawUpdate("UPDATE rooms SET is_active = 0 WHERE id = ?",
                 SqliteSchema.DELUXE_ROOM_ID.toString());
 
-        assertEquals(List.of("R7"), availableRooms(NOV_12, NOV_14));
+        List<String> activeRooms = availableRooms(NOV_12, NOV_14);
+        assertEquals(35, activeRooms.size());
+        assertFalse(activeRooms.contains("102"));
     }
 
     @Test
@@ -270,8 +335,10 @@ class SqliteRepositoryIntegrationTest {
         Room added = roomRepository.add(new Room(UUID.randomUUID(), "R9", RoomType.DELUXE, true));
 
         assertEquals("R9", added.number());
-        assertEquals(List.of("R7", "R8", "R9"),
-                roomRepository.findAll().stream().map(Room::number).toList());
+        List<Room> listed = roomRepository.findAll();
+        assertEquals(37, listed.size());
+        assertEquals("101", listed.get(0).number());
+        assertEquals("R9", listed.get(listed.size() - 1).number());
         assertEquals(RoomType.DELUXE,
                 roomRepository.findById(added.id()).orElseThrow().type());
     }
@@ -279,19 +346,22 @@ class SqliteRepositoryIntegrationTest {
     @Test
     void duplicateRoomNumberIsRejectedByTheUniqueConstraint() {
         assertThrows(DuplicateRoomNumberException.class,
-                () -> roomRepository.add(new Room(UUID.randomUUID(), "R7", RoomType.STANDARD, true)));
-        assertEquals(2, roomRepository.findAll().size());
+            () -> roomRepository.add(new Room(UUID.randomUUID(), "101", RoomType.STANDARD, true)));
+        assertEquals(36, roomRepository.findAll().size());
     }
 
     @Test
     void deactivatingARoomPersistsAndRemovesItFromAvailability() {
         Room r7 = roomRepository.findById(SqliteSchema.STANDARD_ROOM_ID).orElseThrow();
 
-        roomRepository.update(new Room(r7.id(), r7.number(), r7.type(), false));
+        roomRepository.update(new Room(r7.id(), r7.number(), r7.type(), false,
+            r7.floor(), r7.capacity(), r7.nightlyRateCents()));
 
         assertFalse(roomRepository.findById(SqliteSchema.STANDARD_ROOM_ID).orElseThrow().isActive());
-        assertEquals(List.of("R8"), availableRooms(NOV_12, NOV_14));
-        assertEquals(2, roomRepository.findAll().size(), "the room must stay in the list");
+        List<String> activeRooms = availableRooms(NOV_12, NOV_14);
+        assertEquals(35, activeRooms.size());
+        assertFalse(activeRooms.contains("101"));
+        assertEquals(36, roomRepository.findAll().size(), "the room must stay in the list");
     }
 
     @Test

@@ -23,7 +23,7 @@ import java.util.UUID;
 public final class SqliteRoomRepository implements RoomRepository {
 
     private static final String SELECT_BASE =
-            "SELECT id, number, type, is_active FROM rooms ";
+            "SELECT id, number, type, is_active, category, floor, capacity, nightly_rate_cents FROM rooms ";
 
     private final SqliteConnectionFactory connectionFactory;
 
@@ -68,11 +68,16 @@ public final class SqliteRoomRepository implements RoomRepository {
         return SqliteRetry.execute("Adding the room", () -> {
             try (Connection connection = connectionFactory.open();
                  PreparedStatement statement = connection.prepareStatement(
-                         "INSERT INTO rooms (id, number, type, is_active) VALUES (?, ?, ?, ?)")) {
+                         "INSERT INTO rooms (id, number, type, is_active, category, floor, capacity, nightly_rate_cents)"
+                             + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
                 statement.setString(1, room.id().toString());
                 statement.setString(2, room.number());
-                statement.setString(3, room.type().name());
+                statement.setString(3, legacyType(room.type()));
                 statement.setInt(4, room.isActive() ? 1 : 0);
+                statement.setString(5, room.type().name());
+                statement.setInt(6, room.floor());
+                statement.setInt(7, room.capacity());
+                statement.setLong(8, room.nightlyRateCents());
                 statement.executeUpdate();
                 return room;
             } catch (SQLException failure) {
@@ -91,11 +96,16 @@ public final class SqliteRoomRepository implements RoomRepository {
             int updated;
             try (Connection connection = connectionFactory.open();
                  PreparedStatement statement = connection.prepareStatement(
-                         "UPDATE rooms SET number = ?, type = ?, is_active = ? WHERE id = ?")) {
+                         "UPDATE rooms SET number = ?, type = ?, is_active = ?, category = ?, floor = ?,"
+                             + " capacity = ?, nightly_rate_cents = ? WHERE id = ?")) {
                 statement.setString(1, room.number());
-                statement.setString(2, room.type().name());
+                    statement.setString(2, legacyType(room.type()));
                 statement.setInt(3, room.isActive() ? 1 : 0);
-                statement.setString(4, room.id().toString());
+                    statement.setString(4, room.type().name());
+                    statement.setInt(5, room.floor());
+                    statement.setInt(6, room.capacity());
+                    statement.setLong(7, room.nightlyRateCents());
+                    statement.setString(8, room.id().toString());
                 updated = statement.executeUpdate();
             } catch (SQLException failure) {
                 if (SqliteErrors.isUniqueViolation(failure)) {
@@ -136,11 +146,19 @@ public final class SqliteRoomRepository implements RoomRepository {
      */
     static Optional<Room> findRoom(Connection connection, UUID roomId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, number, type, is_active FROM rooms WHERE id = ?")) {
+                "SELECT id, number, type, is_active, category, floor, capacity, nightly_rate_cents"
+                    + " FROM rooms WHERE id = ?")) {
             statement.setString(1, roomId.toString());
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? Optional.of(SqliteRows.mapRoom(resultSet)) : Optional.empty();
             }
         }
+    }
+
+    private static String legacyType(com.example.hotelbooking.domain.enums.RoomType type) {
+        return switch (type) {
+            case SINGLE, DUO, STANDARD -> "STANDARD";
+            case DELUXE, LUXURY, PRESIDENT_LUX -> "DELUXE";
+        };
     }
 }

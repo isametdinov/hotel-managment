@@ -5,6 +5,7 @@ import com.example.hotelbooking.domain.exception.ReservationAlreadyCancelledExce
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * A booking of one room by one guest for one stay.
@@ -23,6 +24,8 @@ public final class Reservation {
     private final ReservationStatus status;
     private final Instant createdAt;
     private final Instant cancelledAt;
+    private final UUID userId;
+    private final long totalPriceCents;
 
     private Reservation(ReservationId id,
                         Guest guest,
@@ -30,7 +33,9 @@ public final class Reservation {
                         DateRange stay,
                         ReservationStatus status,
                         Instant createdAt,
-                        Instant cancelledAt) {
+                        Instant cancelledAt,
+                        UUID userId,
+                        long totalPriceCents) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.guest = Objects.requireNonNull(guest, "guest must not be null");
         this.room = Objects.requireNonNull(room, "room must not be null");
@@ -38,6 +43,11 @@ public final class Reservation {
         this.status = Objects.requireNonNull(status, "status must not be null");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
         this.cancelledAt = cancelledAt;
+        this.userId = userId;
+        if (totalPriceCents < 0) {
+            throw new IllegalArgumentException("Reservation total cannot be negative.");
+        }
+        this.totalPriceCents = totalPriceCents;
         if (status == ReservationStatus.CANCELLED && cancelledAt == null) {
             throw new IllegalArgumentException("A cancelled reservation must record its cancellation instant.");
         }
@@ -48,7 +58,13 @@ public final class Reservation {
 
     public static Reservation newConfirmed(Guest guest, Room room, DateRange stay, Instant createdAt) {
         return new Reservation(ReservationId.generate(), guest, room, stay,
-                ReservationStatus.CONFIRMED, createdAt, null);
+            ReservationStatus.CONFIRMED, createdAt, null, null, 0);
+        }
+
+        public static Reservation newConfirmed(Guest guest, Room room, DateRange stay, Instant createdAt,
+                           UUID userId, long totalPriceCents) {
+        return new Reservation(ReservationId.generate(), guest, room, stay,
+            ReservationStatus.CONFIRMED, createdAt, null, userId, totalPriceCents);
     }
 
     public static Reservation newConfirmed(ReservationId id,
@@ -56,7 +72,8 @@ public final class Reservation {
                                            Room room,
                                            DateRange stay,
                                            Instant createdAt) {
-        return new Reservation(id, guest, room, stay, ReservationStatus.CONFIRMED, createdAt, null);
+        return new Reservation(id, guest, room, stay, ReservationStatus.CONFIRMED, createdAt, null,
+            null, 0);
     }
 
     public static Reservation reconstitute(ReservationId id,
@@ -66,7 +83,14 @@ public final class Reservation {
                                            ReservationStatus status,
                                            Instant createdAt,
                                            Instant cancelledAt) {
-        return new Reservation(id, guest, room, stay, status, createdAt, cancelledAt);
+        return new Reservation(id, guest, room, stay, status, createdAt, cancelledAt, null, 0);
+    }
+
+    public static Reservation reconstitute(ReservationId id, Guest guest, Room room, DateRange stay,
+                                           ReservationStatus status, Instant createdAt, Instant cancelledAt,
+                                           UUID userId, long totalPriceCents) {
+        return new Reservation(id, guest, room, stay, status, createdAt, cancelledAt,
+                userId, totalPriceCents);
     }
 
     /**
@@ -79,7 +103,8 @@ public final class Reservation {
         if (status == ReservationStatus.CANCELLED) {
             throw new ReservationAlreadyCancelledException(id.value());
         }
-        return new Reservation(id, guest, room, stay, ReservationStatus.CANCELLED, createdAt, cancelledAt);
+        return new Reservation(id, guest, room, stay, ReservationStatus.CANCELLED, createdAt, cancelledAt,
+            userId, totalPriceCents);
     }
 
     /**
@@ -115,6 +140,14 @@ public final class Reservation {
 
     public Instant cancelledAt() {
         return cancelledAt;
+    }
+
+    public UUID userId() {
+        return userId;
+    }
+
+    public long totalPriceCents() {
+        return totalPriceCents;
     }
 
     @Override

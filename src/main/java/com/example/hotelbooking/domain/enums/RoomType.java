@@ -5,8 +5,12 @@ package com.example.hotelbooking.domain.enums;
  */
 public enum RoomType {
 
-    STANDARD("Standard"),
-    DELUXE("Deluxe");
+    STANDARD("Single"),
+    DELUXE("Deluxe"),
+    SINGLE("Single room"),
+    DUO("Duo room"),
+    LUXURY("Lux"),
+    PRESIDENT_LUX("President Lux");
 
     private final String label;
 

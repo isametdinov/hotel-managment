@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -308,6 +309,13 @@ class BookingServiceTest {
         @Override
         public Optional<Reservation> findById(ReservationId reservationId) {
             return Optional.ofNullable(byId.get(reservationId.value()));
+        }
+
+        @Override
+        public List<Reservation> findAll() {
+            return byId.values().stream()
+                    .sorted(Comparator.comparing(Reservation::createdAt).reversed())
+                    .toList();
         }
 
         @Override

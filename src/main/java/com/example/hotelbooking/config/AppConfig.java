@@ -1,14 +1,27 @@
 package com.example.hotelbooking.config;
 
 import com.example.hotelbooking.application.port.NotificationSender;
+import com.example.hotelbooking.application.port.AdminRepository;
 import com.example.hotelbooking.application.port.ReservationRepository;
+import com.example.hotelbooking.application.port.RoomImageRepository;
 import com.example.hotelbooking.application.port.RoomRepository;
+import com.example.hotelbooking.application.port.UserReservationRepository;
+import com.example.hotelbooking.application.service.AdminAuthService;
 import com.example.hotelbooking.application.service.BookingService;
+import com.example.hotelbooking.application.service.AuthService;
+import com.example.hotelbooking.application.service.PasswordHasher;
+import com.example.hotelbooking.application.service.ProfileService;
+import com.example.hotelbooking.application.service.SessionManager;
+import com.example.hotelbooking.application.service.UserReservationService;
 import com.example.hotelbooking.infrastructure.notification.LocalNotificationSender;
 import com.example.hotelbooking.infrastructure.persistence.migration.MigrationRunner;
+import com.example.hotelbooking.infrastructure.persistence.sqlite.LocalRoomTypeImageRepository;
+import com.example.hotelbooking.infrastructure.persistence.sqlite.SqliteAdminRepository;
 import com.example.hotelbooking.infrastructure.persistence.sqlite.SqliteConnectionFactory;
 import com.example.hotelbooking.infrastructure.persistence.sqlite.SqliteReservationRepository;
 import com.example.hotelbooking.infrastructure.persistence.sqlite.SqliteRoomRepository;
+import com.example.hotelbooking.infrastructure.persistence.sqlite.SqliteUserRepository;
+import com.example.hotelbooking.infrastructure.oauth.GoogleOAuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,13 +40,34 @@ public final class AppConfig {
 
     private final DatabaseConfig databaseConfig;
     private final BookingService bookingService;
+    private final AuthService authService;
+    private final AdminAuthService adminAuthService;
+    private final ProfileService profileService;
+    private final UserReservationService userReservationService;
+    private final SessionManager sessionManager;
+    private final GoogleOAuthService googleOAuthService;
+    private final RoomImageRepository roomImageRepository;
     private final int appliedMigrations;
 
     private AppConfig(DatabaseConfig databaseConfig,
                       BookingService bookingService,
+                      AuthService authService,
+                      AdminAuthService adminAuthService,
+                      ProfileService profileService,
+                      UserReservationService userReservationService,
+                      SessionManager sessionManager,
+                      GoogleOAuthService googleOAuthService,
+                      RoomImageRepository roomImageRepository,
                       int appliedMigrations) {
         this.databaseConfig = databaseConfig;
         this.bookingService = bookingService;
+        this.authService = authService;
+        this.adminAuthService = adminAuthService;
+        this.profileService = profileService;
+        this.userReservationService = userReservationService;
+        this.sessionManager = sessionManager;
+        this.googleOAuthService = googleOAuthService;
+        this.roomImageRepository = roomImageRepository;
         this.appliedMigrations = appliedMigrations;
     }
 
@@ -53,7 +87,10 @@ public final class AppConfig {
         }
 
         RoomRepository roomRepository = new SqliteRoomRepository(connectionFactory);
-        ReservationRepository reservationRepository = new SqliteReservationRepository(connectionFactory);
+        SqliteReservationRepository sqliteReservationRepository =
+            new SqliteReservationRepository(connectionFactory);
+        ReservationRepository reservationRepository = sqliteReservationRepository;
+        UserReservationRepository userReservationRepository = sqliteReservationRepository;
         NotificationSender notificationSender = new LocalNotificationSender();
 
         BookingService bookingService = new BookingService(
@@ -62,14 +99,66 @@ public final class AppConfig {
                 notificationSender,
                 Clock.systemDefaultZone());
 
+        SqliteUserRepository userRepository = new SqliteUserRepository(connectionFactory);
+        SessionManager sessionManager = new SessionManager();
+        PasswordHasher passwordHasher = new PasswordHasher();
+        AuthService authService = new AuthService(userRepository, passwordHasher, sessionManager,
+                Clock.systemDefaultZone());
+        ProfileService profileService = new ProfileService(userRepository, sessionManager,
+                Clock.systemDefaultZone());
+        UserReservationService userReservationService = new UserReservationService(
+                userReservationRepository, notificationSender, sessionManager, Clock.systemDefaultZone());
+        GoogleOAuthService googleOAuthService = new GoogleOAuthService();
+
+        AdminRepository adminRepository = new SqliteAdminRepository(connectionFactory);
+        AdminAuthService adminAuthService = new AdminAuthService(adminRepository, passwordHasher,
+                sessionManager, Clock.systemDefaultZone());
+        adminAuthService.ensureDefaultAdmin();
+
+        // Room photos live next to the database so upgrades and reinstalls keep them.
+        Path imageDirectory = databaseConfig.databaseFile().toAbsolutePath().getParent()
+                .resolve("room-images");
+        RoomImageRepository roomImageRepository =
+                new LocalRoomTypeImageRepository(connectionFactory, imageDirectory);
+
         LOG.info("Hotel database ready at {} ({} migration(s) applied).",
                 databaseConfig.databaseFile(), appliedMigrations);
 
-        return new AppConfig(databaseConfig, bookingService, appliedMigrations);
+        return new AppConfig(databaseConfig, bookingService, authService, adminAuthService,
+            profileService, userReservationService, sessionManager, googleOAuthService,
+            roomImageRepository, appliedMigrations);
     }
 
     public BookingService bookingService() {
         return bookingService;
+    }
+
+    public AuthService authService() {
+        return authService;
+    }
+
+    public AdminAuthService adminAuthService() {
+        return adminAuthService;
+    }
+
+    public ProfileService profileService() {
+        return profileService;
+    }
+
+    public UserReservationService userReservationService() {
+        return userReservationService;
+    }
+
+    public SessionManager sessionManager() {
+        return sessionManager;
+    }
+
+    public GoogleOAuthService googleOAuthService() {
+        return googleOAuthService;
+    }
+
+    public RoomImageRepository roomImageRepository() {
+        return roomImageRepository;
     }
 
     public Path databaseFile() {

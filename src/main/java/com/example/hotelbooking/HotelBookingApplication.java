@@ -45,14 +45,17 @@ public final class HotelBookingApplication extends Application {
     @Override
     public void start(Stage stage) {
         MainWindow mainWindow = new MainWindow(
-                appConfig.bookingService(), uiExecutor, appConfig.databaseFile());
+            appConfig.bookingService(), appConfig.authService(), appConfig.adminAuthService(),
+            appConfig.profileService(), appConfig.userReservationService(), appConfig.sessionManager(),
+            appConfig.googleOAuthService(), appConfig.roomImageRepository(), uiExecutor,
+            appConfig.databaseFile());
 
         Scene scene = new Scene(mainWindow.root(), 1180, 780);
         scene.getStylesheets().add(Objects.requireNonNull(
                 getClass().getResource("/ui/style/app.css"),
                 "The application stylesheet /ui/style/app.css is missing.").toExternalForm());
 
-        stage.setTitle("Hotel Booking \u2014 Reception");
+        stage.setTitle("LaQue \u2014 Guest Services");
         stage.setScene(scene);
         stage.setMinWidth(980);
         stage.setMinHeight(680);
@@ -63,7 +66,7 @@ public final class HotelBookingApplication extends Application {
         }
 
         stage.show();
-        LOG.info("Hotel Booking is running. Database: {}", appConfig.databaseFile());
+        LOG.info("LaQue Guest Services is running. Database: {}", appConfig.databaseFile());
     }
 
     /**
